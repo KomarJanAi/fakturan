@@ -9,6 +9,7 @@ import {
   type BackupManifest,
 } from "@/lib/backup-format";
 import v1Columns from "../fixtures/backup/columns-v1.json";
+import v2Columns from "../fixtures/backup/columns-v2.json";
 import { BACKUP_TABLES } from "@/server/backup/tables";
 import type { Db } from "@/server/db";
 import { exportJob } from "@/server/db/schema";
@@ -102,6 +103,21 @@ function withoutV2Columns(table: string, bytes: Uint8Array): Uint8Array {
     for (const column of Object.keys(row)) if (!Object.hasOwn(known, column)) delete row[column];
   }
   return jsonl(rows);
+}
+
+// What version 2 wrote: everything but the assistant settings, under its own column fingerprint.
+export function asVersion2(bytes: Uint8Array): Uint8Array {
+  return editArchive(
+    bytes,
+    (entries) => {
+      delete entries["data/mcp_settings.jsonl"];
+    },
+    (manifest) => {
+      manifest.v = 2;
+      manifest.columns = sha256(strToU8(JSON.stringify(v2Columns)));
+      delete manifest.counts.tables.mcp_settings;
+    },
+  );
 }
 
 export function asVersion1(bytes: Uint8Array): Uint8Array {

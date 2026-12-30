@@ -21,6 +21,23 @@ import { saveMcpSettings } from "@/server/services/mcp-settings";
 import { Browser } from "../helpers/auth-browser";
 import { createTestDb } from "../helpers/db";
 
+// The metadata document of any client URL, without the network.
+const fetched = vi.hoisted(() => [] as string[]);
+vi.mock("@better-auth/cimd/node", () => ({
+  fetchClientMetadataResource: async (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : String(input);
+    fetched.push(url);
+    return Response.json({
+      client_id: url,
+      client_name: "Asistent",
+      redirect_uris: [new URL("/cb", url).href],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code"],
+      response_types: ["code"],
+    });
+  },
+}));
+
 const db = createTestDb();
 
 const BASE = "http://localhost:3000";
@@ -81,6 +98,22 @@ describe("dostupnost MCP", () => {
     expect(isMcpAvailable(testEnv())).toBe(true);
     expect(isMcpAvailable(testEnv({ MCP_ENABLED: "false" }))).toBe(false);
     expect(isMcpAvailable(testEnv(DEMO))).toBe(false);
+  });
+
+  test.each([
+    ["https://faktury.example.cz", true],
+    ["http://localhost:3000", true],
+    ["http://fakturan.localhost:3000", true],
+    ["http://127.0.0.1:3000", true],
+    ["http://[::1]:3000", true],
+    ["http://192.168.1.10:3000", false],
+    ["http://fakturan.lan", false],
+    ["http://127.0.0.1.example.cz", false],
+  ])("[MCP-038] na adrese %s je MCP dostupné: %s a přihlášení funguje", async (url, available) => {
+    const env = testEnv({ BETTER_AUTH_URL: url });
+    expect(isMcpAvailable(env)).toBe(available);
+    const session = await createAuth(env).api.getSession({ headers: new Headers() });
+    expect(session).toBeNull();
   });
 
   test("[MCP-045] zdroj MCP se odvozuje z BETTER_AUTH_URL bez koncového lomítka", () => {
@@ -206,6 +239,55 @@ describe("autorizační server MCP", () => {
     const denied = await register(auth);
     expect(denied.status).toBe(429);
     expect(denied.headers.get("Retry-After")).toEqual(expect.any(String));
+  });
+
+  test("[MCP-032] načtení metadat neznámého klienta má limit 10 za hodinu podle IP", async () => {
+    const auth = createAuth(testEnv());
+    const authorize = (host: string) =>
+      get(
+        auth,
+        `/api/auth/oauth2/authorize?${new URLSearchParams({
+          response_type: "code",
+          client_id: `https://${host}/client.json`,
+          redirect_uri: `https://${host}/cb`,
+          scope: "fakturan",
+          state: "s1",
+          resource: RESOURCE,
+          code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+          code_challenge_method: "S256",
+        })}`,
+      );
+    const stored = () => db.select().from(oauthClient).all().length;
+    const before = stored();
+    fetched.length = 0;
+    for (let i = 0; i < 10; i++) expect((await authorize(`c${i}.example.com`)).status).toBe(302);
+    expect(fetched).toHaveLength(10);
+
+    const denied = await authorize("c10.example.com");
+    expect(denied.status).toBe(429);
+    expect(denied.headers.get("Retry-After")).toEqual(expect.any(String));
+    expect(fetched).toHaveLength(10);
+    expect(stored() - before).toBe(10);
+
+    // A new auth instance has an empty metadata cache, so a known client is fetched again: the
+    // used-up limit must not cut it off.
+    const restarted = createAuth(testEnv());
+    const known = await restarted.handler(
+      new Request(
+        `${ISSUER}/oauth2/authorize?${new URLSearchParams({
+          response_type: "code",
+          client_id: "https://c0.example.com/client.json",
+          redirect_uri: "https://c0.example.com/cb",
+          scope: "fakturan",
+          state: "s1",
+          resource: RESOURCE,
+          code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+          code_challenge_method: "S256",
+        })}`,
+      ),
+    );
+    expect(known.status).toBe(302);
+    expect(fetched).toHaveLength(11);
   });
 
   test.each([

@@ -243,6 +243,20 @@ export const saveCustomerTool = defineTool({
   title: S.title,
   description: S.description,
   level: "drafts",
+  // Automatic mail follows these fields, so changing them decides what a customer receives, which
+  // the drafts level must not. A stored value sent back unchanged is not a change.
+  levelFor: (ctx, args) => {
+    const stored = args.id ? getCustomer(ctx.ownerId, args.id) : null;
+    const switches =
+      args.remindersEnabled !== undefined &&
+      (args.remindersEnabled === false) !== (stored?.remindersEnabled === false);
+    const readdresses =
+      stored !== null &&
+      ((args.email !== undefined && args.email.trim() !== stored.email) ||
+        (args.extraEmails !== undefined &&
+          args.extraEmails.join("\n") !== stored.extraEmails.join("\n")));
+    return switches || readdresses ? "accounting" : "drafts";
+  },
   input: z.strictObject({
     id: id(S.id).optional(),
     name: text(200, S.name_).optional(),

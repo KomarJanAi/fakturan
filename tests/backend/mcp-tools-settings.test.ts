@@ -5,7 +5,7 @@ import { TEXTS } from "@/lib/texts";
 import { mcpCallLog } from "@/server/db/schema";
 import { getAutomation, setAutomation } from "@/server/services/automation";
 import { getEmailTemplate } from "@/server/services/email-templates";
-import { getPreferences } from "@/server/services/preferences";
+import { getPreferences, savePreferences } from "@/server/services/preferences";
 import { listReminderRules, saveReminderRule } from "@/server/services/reminders";
 import { getSupplier } from "@/server/services/supplier";
 import { TOOLS } from "@/server/mcp/tool";
@@ -112,6 +112,27 @@ describe("výchozí hodnoty", () => {
     const wrong = await callTool("save_preferences", claims, { fixedRates: { EUR: "x" } });
     expect(wrong.isError).toBe(true);
     expect(textOf(wrong)).toContain(TEXTS.preferences.fixedRates.invalid("EUR"));
+  });
+
+  test("[MCP-051] save_preferences nezapne automatické vystavení konečné faktury", async () => {
+    const { ownerId, claims } = await account("full");
+    const refused = await callTool("save_preferences", claims, {
+      advanceFinalMode: "issue",
+      dueDays: 45,
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("/nastaveni/automatizace");
+    expect(getPreferences(ownerId).advanceFinalMode).not.toBe("issue");
+    expect(getPreferences(ownerId).dueDays).not.toBe(45);
+
+    data(await callTool("save_preferences", claims, { advanceFinalMode: "draft" }));
+    expect(getPreferences(ownerId).advanceFinalMode).toBe("draft");
+    // Once a person switched it on, sending it back changes nothing and switching off works.
+    savePreferences(webActor(ownerId), { advanceFinalMode: "issue" });
+    data(await callTool("save_preferences", claims, { advanceFinalMode: "issue", dueDays: 45 }));
+    expect(getPreferences(ownerId)).toMatchObject({ advanceFinalMode: "issue", dueDays: 45 });
+    data(await callTool("save_preferences", claims, { advanceFinalMode: "off" }));
+    expect(getPreferences(ownerId).advanceFinalMode).toBe("off");
   });
 
   test("save_preferences s designId odmítne jako neznámé pole", async () => {

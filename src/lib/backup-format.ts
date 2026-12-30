@@ -3,7 +3,7 @@ import type { CalendarDate } from "./number-format";
 
 export const BACKUP_FORMAT = "fakturan.account-backup";
 // Raised together with a new tests/fixtures/backup/columns-v<n>.json and a BACKUP_UPGRADES step.
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 export const MANIFEST_ENTRY = "manifest.json";
 export const AUDIT_ENTRY = "audit.jsonl";
@@ -90,6 +90,8 @@ export const BACKUP_UPGRADES: Record<number, (table: string, row: BackupRow) => 
     }
     return row;
   },
+  // Version 3 only added the mcp_settings table, which an older archive does not contain.
+  2: (_table, row) => row,
 };
 
 const KiB = 1024;

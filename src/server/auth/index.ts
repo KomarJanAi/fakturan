@@ -27,7 +27,7 @@ import {
 } from "./audit-hooks";
 import { MIN_PASSWORD_LENGTH, passwordProblem } from "./passwords";
 import { enabledProviders, socialProviders } from "./providers";
-import { enforceAuthRateLimit } from "./rate-limits";
+import { enforceAuthRateLimit, enforceClientDiscoveryLimit } from "./rate-limits";
 import { clientIp, linkRequestHeaders, webActor } from "./request-actor";
 import { canRegister, INVITE_COOKIE, isSignupOpen } from "./signup-guard";
 
@@ -98,7 +98,14 @@ function mcpPlugins(env: Env) {
       // With assistant access off, authorization ends on the consent page's explanation (MCP-006).
       postLogin: mcpPostLogin,
     }),
-    cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+    cimd({
+      fetchClientMetadataResource,
+      metadataProfile: "mcp-2026-07-28",
+      isMetadataDocumentUrlAllowed: (clientIdUrl, ctx) => {
+        enforceClientDiscoveryLimit(ctx, env, clientIdUrl);
+        return true;
+      },
+    }),
   ];
 }
 

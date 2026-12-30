@@ -75,14 +75,28 @@ export function buildMcpServer(
   return server;
 }
 
-// Whether the JSON-RPC request is a tools/call; an unreadable body is not (the SDK answers it).
-async function isToolCall(request: Request): Promise<boolean> {
+// What the JSON-RPC body asks for; an unreadable one is "other" (the SDK answers it).
+async function requestKind(request: Request): Promise<"batch" | "call" | "other"> {
   try {
     const body: unknown = await request.clone().json();
-    return (body as { method?: unknown } | null)?.method === "tools/call";
+    if (Array.isArray(body)) return "batch";
+    return (body as { method?: unknown } | null)?.method === "tools/call" ? "call" : "other";
   } catch {
-    return false;
+    return "other";
   }
+}
+
+// The SDK would run up to 100 calls of a batch, which the limit counts as one request (MCP-032) and
+// whose refusals would miss the call log (MCP-061). MCP dropped batches in 2025-06-18.
+function batchRefused(): Response {
+  return Response.json(
+    {
+      jsonrpc: "2.0",
+      error: { code: -32600, message: TEXTS.mcp.tools.batchNotSupported },
+      id: null,
+    },
+    { status: 400 },
+  );
 }
 
 const ISSUER_PATH = "/api/auth";
@@ -107,16 +121,16 @@ export async function mcpEndpoint(auth: Auth, env: Env, request: Request): Promi
   const issuer = new URL(ISSUER_PATH, env.BETTER_AUTH_URL).href;
   const handler = requireMcpAuth(
     auth,
-    (req, raw) => {
+    async (req, raw) => {
       const claims = raw as McpClaims;
       const clientId = claims.azp ?? claims.client_id;
       const retryAfter = claims.sub && clientId ? mcpRateLimit(claims.sub, clientId) : null;
       if (retryAfter !== null) return tooManyRequests(retryAfter);
-      return isToolCall(req).then((allTools) =>
-        createMcpHandler(() => buildMcpServer(claims, env, { allTools }), {
-          legacy: "stateless",
-        }).fetch(req),
-      );
+      const kind = await requestKind(req);
+      if (kind === "batch") return batchRefused();
+      return createMcpHandler(() => buildMcpServer(claims, env, { allTools: kind === "call" }), {
+        legacy: "stateless",
+      }).fetch(req);
     },
     {
       resource: mcpResource(env),

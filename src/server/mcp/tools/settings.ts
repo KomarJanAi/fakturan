@@ -7,8 +7,8 @@ import { PERIOD_SUMMARIES } from "@/lib/owner-reports";
 import { LANGUAGES, type Preferences } from "@/lib/preferences";
 import type { ReminderRule } from "@/lib/reminders";
 import { TEXTS } from "@/lib/texts";
-import { McpToolError } from "../errors";
-import { money, moneySchema, quoted } from "../format";
+import { McpDenied, McpToolError } from "../errors";
+import { appLink, money, moneySchema, quoted } from "../format";
 import { defineTool, type ToolContext } from "../tool";
 import {
   getAutomation,
@@ -314,6 +314,16 @@ export const savePreferencesTool = defineTool({
   fieldLabels: { ...TEXTS.preferences.fields, ...T.fields },
   run: (ctx, args) => {
     const { turnoverVatLimit, turnoverFlatLimit, fixedRates, ...rest } = args;
+    // Issuing final invoices on its own is an automation: only a person switches one on, in the web.
+    if (
+      rest.advanceFinalMode === "issue" &&
+      getPreferences(ctx.ownerId).advanceFinalMode !== "issue"
+    ) {
+      throw new McpDenied(
+        TEXTS.mcp.tools.confirmInWeb(appLink(ctx.baseUrl, "/nastaveni/automatizace")),
+        "confirm_in_web",
+      );
+    }
     const patch: PreferencesPatch = {
       ...rest,
       turnoverVatLimitMinor: limitOf(turnoverVatLimit),

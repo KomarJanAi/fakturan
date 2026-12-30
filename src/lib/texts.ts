@@ -3260,6 +3260,7 @@ export const TEXTS = {
         `Tahle operace vyžaduje úroveň ${levelName}. Úroveň nastavíte v Nastavení › Asistenti.`,
       higherLevelHint:
         "Pokud ti chybí nástroj, může vyžadovat vyšší úroveň oprávnění, kterou uživatel nastaví v Nastavení › Asistenti.",
+      batchNotSupported: "Dávky JSON-RPC nejsou podporované, pošlete každé volání zvlášť.",
       rateLimited: (seconds: number) =>
         `Příliš mnoho volání najednou. Zkuste to znovu za ${seconds} s.`,
       invalidInput: (issues: string) => `Neplatné vstupy: ${issues}`,
@@ -3736,7 +3737,7 @@ export const TEXTS = {
         name: "save_customer",
         title: "Uložit zákazníka",
         description:
-          "Bez id založí nového zákazníka (název je povinný), s id upraví existujícího. Při úpravě se mění jen pole, která zadáte; ostatní zůstanou. Kontroly jsou stejné jako ve formuláři zákazníka na webu.",
+          "Bez id založí nového zákazníka (název je povinný), s id upraví existujícího. Při úpravě se mění jen pole, která zadáte; ostatní zůstanou. Změna e-mailů existujícího zákazníka a zapnutí nebo vypnutí upomínek vyžadují úroveň Účetní operace. Kontroly jsou stejné jako ve formuláři zákazníka na webu.",
         id: "ID zákazníka pro úpravu; bez něj se zákazník založí.",
         name_: "Název firmy nebo jméno.",
         street: "Ulice a číslo.",
@@ -4612,7 +4613,7 @@ export const TEXTS = {
           name: "save_preferences",
           title: "Uložit výchozí hodnoty",
           description:
-            "Změní výchozí hodnoty nových faktur. Pošli jen pole, která se mění. Design, barvy a umístění loga se nastavují jen ve webu.",
+            "Změní výchozí hodnoty nových faktur. Pošli jen pole, která se mění. Design, barvy a umístění loga se nastavují jen ve webu. Automatické vystavení konečné faktury po úhradě zálohy (advanceFinalMode issue) zapíná jen uživatel ve webu.",
           done: "Výchozí hodnoty jsou uložené.",
         },
       },
