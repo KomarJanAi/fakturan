@@ -29,6 +29,7 @@ import { parseCsv } from "@/lib/safe-input/csv";
 import { undoBatch } from "@/server/services/import-undo";
 import { deletePreset, listPresets, savePreset } from "@/server/services/mapping-presets";
 import { saveCustomer } from "@/server/services/customers";
+import { markPaid } from "@/server/services/payments";
 import { assertConsistent } from "../helpers/consistency";
 import { createTestDb } from "../helpers/db";
 import { webActor } from "../helpers/fixtures-mail";
@@ -394,6 +395,17 @@ describe("import CSV a Excelu", () => {
       source: "import",
       dateEstimated: false,
       rateMicros: 25_125_000,
+      method: "other",
+    });
+    const unpaid = db
+      .select()
+      .from(invoice)
+      .where(and(eq(invoice.userId, fromCsv), eq(invoice.number, "2026-0002")))
+      .get()!;
+    markPaid(webActor(fromCsv), unpaid.id, { revision: unpaid.revision });
+    expect(db.select().from(payment).where(eq(payment.invoiceId, unpaid.id)).get()).toMatchObject({
+      source: "manual",
+      method: "other",
     });
     assertConsistent(db, fromIsdoc);
     assertConsistent(db, fromCsv);

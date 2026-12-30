@@ -13,6 +13,8 @@ export function initMonitoring(source: Record<string, string | undefined>, sdk: 
     environment: source.SENTRY_ENVIRONMENT || undefined,
     tracesSampleRate: Number.isFinite(rate) && source.SENTRY_TRACES_SAMPLE_RATE ? rate : 0,
     dataCollection: { ...DATA_COLLECTION, httpBodies: [] },
+    // Bots POSTing to prerendered pages break React's resume; the page still renders on the client.
+    ignoreErrors: [/Couldn't find all resumable slots/],
     beforeSend: scrubEvent,
     beforeSendTransaction: scrubEvent,
   });

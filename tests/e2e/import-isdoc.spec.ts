@@ -38,6 +38,7 @@ test("[IMP-000] od ZIPu po detail s štítkem a vrácení dávky", async ({ page
   });
   await expect(page.getByRole("table", { name: "Náhled importu" })).toContainText("2026-0001");
   await expect(page.getByText("Uhrazených z importu: 1.")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Náhled importu" })).toContainText("16. 2. 2026");
   const batchUrl = page.url();
 
   await page.getByRole("button", { name: "Uložit doklady" }).click();
