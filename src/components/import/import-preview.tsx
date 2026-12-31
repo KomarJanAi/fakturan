@@ -18,6 +18,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { CURRENCIES, type Currency } from "@/lib/currency";
 import { rowBlocks, type PreviewChange, type PreviewRow } from "@/lib/import-preview";
 import { formatMoney } from "@/lib/money";
+import { formatCalendarDate } from "@/lib/template-vars";
 import { TEXTS } from "@/lib/texts";
 
 const T = TEXTS.importing.preview;
@@ -293,7 +294,7 @@ export function ImportPreview({ state, onChange }: Props) {
                           : (doc?.currency ?? "")}
                       </td>
                       <td className="p-2">
-                        {row.paidOn ?? ""}
+                        {row.paidOn && formatCalendarDate(row.paidOn, "d. M. yyyy")}
                         {row.paidOn && row.dateEstimated && (
                           <span className="text-muted-foreground"> ({T.estimated})</span>
                         )}

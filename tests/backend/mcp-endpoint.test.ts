@@ -366,6 +366,31 @@ describe("endpoint /api/mcp", () => {
     }
   });
 
+  test("[MCP-032] dávka volání je odmítnutá a žádné z nich neproběhne", async () => {
+    const { accessToken } = await issueMcpToken(auth, browser);
+    const run = vi.spyOn(echo, "run");
+    const call = (id: number) => ({
+      jsonrpc: "2.0",
+      id,
+      method: "tools/call",
+      params: { name: "echo", arguments: { text: "ahoj" } },
+    });
+    for (const batch of [[call(1)], [call(1), call(2)], [toolsList, call(2)], []]) {
+      const response = await mcpEndpoint(auth, env, post(accessToken, batch));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: -32600, message: TEXTS.mcp.tools.batchNotSupported },
+      });
+    }
+    expect(run).not.toHaveBeenCalled();
+    // A refused batch still spends the limit.
+    const spent = db.select().from(rateLimit).all();
+    expect(spent.find((row) => row.key.startsWith("mcpCallUserClient:"))?.count).toBe(4);
+    expect((await mcpEndpoint(auth, env, post(accessToken, call(1)))).status).toBe(200);
+    expect(run).toHaveBeenCalledOnce();
+    run.mockRestore();
+  });
+
   test("[MCP-009] demo 404", async () => {
     const { accessToken } = await issueMcpToken(auth, browser);
     const demo = testEnv({

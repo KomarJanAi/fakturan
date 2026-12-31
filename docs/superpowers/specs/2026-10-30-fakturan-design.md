@@ -728,13 +728,13 @@ Požadavky převzaté z `2026-11-11-mcp-design.md`, kap. 4 (jen věty požadavk�
 
 - **MCP-030** Audit má zdroj `mcp`. Záznam nese ID a název klienta a historie ve webu ukáže „Asistent: <název>“.
 - **MCP-031** Čtení přes MCP se do auditu nezapisuje. Zapisuje se vydání a odvolání přístupu (autorizace, odpojení). Každé volání včetně čtení jde do samostatného logu volání (MCP-060), pokud ho uživatel nevypnul.
-- **MCP-032** Endpoint má limit volání na uživatele a klienta (60 za minutu) a registrace klientů limit podle IP. Překročení vrátí `429`. Platí i limity účtu.
+- **MCP-032** Endpoint má limit volání na uživatele a klienta (60 za minutu) a registrace klientů i první načtení metadat neznámého klienta (CIMD) mají limit podle IP. Překročení vrátí `429`. Dávku JSON-RPC endpoint odmítne (`400`), jinak by se počítala jako jedno volání. Platí i limity účtu.
 - **MCP-033** Výstupy nástrojů jsou data, ne instrukce: texty z dokladů jsou v `structuredContent` jako hodnoty a v textu zřetelně oddělené. Žádný nástroj nesmí na základě obsahu dokumentu provést další akci.
 - **MCP-034** `proxy.ts` endpoint MCP, metadata ani OAuth trasy nepřesměrovává na přihlášení. Odpověď bez tokenu je `401` s hlavičkou `WWW-Authenticate` podle RFC 9728.
 - **MCP-035** Endpoint je bezstavový, každý požadavek nese token.
 - **MCP-036** Do Sentry jde u chyb MCP jen ID uživatele a název nástroje, ne argumenty ani výstup.
 - **MCP-037** MCP nepřidává žádnou povinnou proměnnou. Adresa instance se bere z `BETTER_AUTH_URL`; nová proměnná se přidá do `.env.example` a kap. 19.5.
-- **MCP-038** Volitelná proměnná `MCP_ENABLED` (výchozí `true`) vypne MCP pro celou instanci stejně jako režim ukázky.
+- **MCP-038** Volitelná proměnná `MCP_ENABLED` (výchozí `true`) vypne MCP pro celou instanci stejně jako režim ukázky. Vypnuté je i na adrese `http://` mimo localhost, kde OAuth pro MCP nejde provozovat.
 
 ### 25.5 Upřesnění
 
@@ -750,7 +750,7 @@ Požadavky převzaté z `2026-11-11-mcp-design.md`, kap. 4 (jen věty požadavk�
 Návrh: `docs/superpowers/specs/2026-11-12-mcp-full-design.md` (kap. 5 je závazný seznam nástrojů).
 
 - **MCP-050** Úroveň je jedna na uživatele a platí pro všechny jeho asistenty (jako v1). Výchozí je `read`. Hlavní vypínač (MCP-010) zůstává beze změny.
-- **MCP-051** Nástroj deklaruje minimální úroveň. U `save_recurring` je požadovaná úroveň vyšší ze dvou: podle režimu na vstupu a podle režimu uloženého plánu (`draft` = 3, `issue` a `send` = 4). Uložený plán se čte přes `getRecurring`. Asistent s úrovní 3 tak nezmění běžící plán, který sám vystavuje nebo odesílá.
+- **MCP-051** Nástroj deklaruje minimální úroveň. U `save_recurring` je požadovaná úroveň vyšší ze dvou: podle režimu na vstupu a podle režimu uloženého plánu (`draft` = 3, `issue` a `send` = 4). Uložený plán se čte přes `getRecurring`. Asistent s úrovní 3 tak nezmění běžící plán, který sám vystavuje nebo odesílá. `save_customer` vyžaduje úroveň 3, když mění e-maily existujícího zákazníka nebo zapíná či vypíná jeho upomínky. `save_preferences` nezapne `advanceFinalMode: issue` na žádné úrovni, to potvrzuje člověk ve webu.
 - **MCP-052** Ověření při každém volání (rozšíření MCP-012) v tomto pořadí: dostupnost → účet → vypínač → propojení → minimální úroveň nástroje (před validací vstupu, takže asistent pod úrovní se nedozví nic o vstupu) → validace vstupu → případně úroveň odvozená ze vstupu (MCP-051) → služba. Odmítnutí je chyba nástroje s českou větou, která říká potřebnou úroveň („Tahle operace vyžaduje úroveň Vystavování a odesílání. Úroveň nastavíte v Nastavení › Asistenti.“). Zachycuje i volání nástroje, který klient zná ze staršího seznamu.
 - **MCP-053** `tools/list` vrací jen nástroje dostupné na aktuální úrovni uživatele (nahrazuje MCP-025). Když je hlavní vypínač vypnutý nebo klient odpojený, seznam je prázdný. Server posílá MCP `instructions` (a stejnou větu má popis každého nástroje úrovně nižší než 5): „Fakturan má pět úrovní oprávnění (Jen čtení, Koncepty, Účetní operace, Vystavování a odesílání, Plný přístup). Aktuální úroveň je <název>. Pokud ti chybí nástroj pro to, co uživatel chce, je možné, že vyžaduje vyšší úroveň; řekni uživateli, že ji může nastavit v Nastavení › Asistenti. Operace, které ve webu potvrzuje člověk, přes asistenta nejdou vůbec.“ Endpoint je bezstavový (MCP-035), takže změnu úrovně klient uvidí po novém načtení seznamu nástrojů; do té doby ho chrání MCP-052. Anotace: `readOnlyHint` pro úroveň 1, `destructiveHint` pro úroveň 5.
 - **MCP-054** Nastavení › Asistenti: místo přepínačů schopností volba úrovně (5 možností s jednou větou popisu, co úroveň přidává). Souhlasová stránka ukazuje aktuální úroveň místo seznamu schopností.

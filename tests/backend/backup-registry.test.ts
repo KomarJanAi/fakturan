@@ -155,17 +155,22 @@ describe("registr zálohy", () => {
     expect(added.map((entry) => [entry.name, entry.since])).toEqual([
       ["mail_look", 2],
       ["limit_mail_sent", 2],
-      ["mcp_settings", 2],
+      ["mcp_settings", 3],
     ]);
     for (const entry of BACKUP_TABLES.filter((item) => v1.includes(item.name))) {
       expect(entry.since ?? 1).toBe(1);
     }
   });
 
-  test("[EXP-006] otisk sloupců v2 sedí s registrem a změna bez nové verze spadne", () => {
-    expect(BACKUP_VERSION).toBe(2);
+  test("[EXP-006] otisk sloupců v3 sedí s registrem a změna bez nové verze spadne", () => {
+    expect(BACKUP_VERSION).toBe(3);
     const current = backupColumnsFingerprint();
-    expect(current).toEqual(fixture(2));
+    expect(current).toEqual(fixture(3));
+    // Version 2 lacks only the assistant settings; its fingerprint is what released archives carry.
+    const v2 = structuredClone(current);
+    delete v2.tables.mcp_settings;
+    expect(fixture(2)).toEqual({ ...v2, v: 2 });
+    expect(BACKUP_UPGRADES[2]!("customer", { id: "a" })).toEqual({ id: "a" });
     // Version 1 is kept for the upgrade path: it lacks only the columns that step 1 fills and the
     // tables added after it, which an older archive simply does not contain.
     const added = {
@@ -201,7 +206,7 @@ describe("registr zálohy", () => {
         ? { ...entry, columns: { ...entry.columns, note: "omit" as const } }
         : entry,
     );
-    expect(backupColumnsFingerprint(changed)).not.toEqual(fixture(2));
+    expect(backupColumnsFingerprint(changed)).not.toEqual(fixture(3));
   });
 
   test("[SEC-005] každý JSON sloupec zálohované tabulky má strict tvar", () => {

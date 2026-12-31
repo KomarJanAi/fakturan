@@ -50,6 +50,19 @@ const CHANNEL_OF_METHOD: Record<PaymentMethod, PaymentChannel> = {
   card: "other",
 };
 
+// A file without bank details leaves the method unknown unless it states a code, although the
+// document itself has to store one: invoice-document.ts shows it as unknown for the same reason.
+const CHANNEL_OF_IMPORT_CODE: Partial<Record<string, PaymentChannel>> = {
+  "10": "cash",
+  "31": "transfer",
+  "42": "transfer",
+};
+
+function channelOf(row: Invoice): PaymentChannel {
+  if (!row.external || row.accountSnapshot) return CHANNEL_OF_METHOD[row.paymentMethod];
+  return CHANNEL_OF_IMPORT_CODE[row.importPaymentCode ?? ""] ?? "other";
+}
+
 function today(): CalendarDate {
   return calendarDateInPrague(clock.now());
 }
@@ -235,7 +248,7 @@ export function insertImportedPayment(
       currency: before.currency,
       creditedMinor: amountMinor,
       rateMicros: before.currency === "CZK" ? RATE_UNIT : input.rateMicros,
-      method: input.method ?? CHANNEL_OF_METHOD[before.paymentMethod],
+      method: input.method ?? channelOf(before),
       note: "",
       dateEstimated: input.dateEstimated,
       createdAt: now,
@@ -517,7 +530,7 @@ function settle(tx: Tx, audit: Audit, userId: string, row: Invoice, paidOn: Cale
     amountMinor: due,
     currency: row.currency,
     creditedMinor: due,
-    method: CHANNEL_OF_METHOD[row.paymentMethod],
+    method: channelOf(row),
     note: "",
     source: "manual",
   });

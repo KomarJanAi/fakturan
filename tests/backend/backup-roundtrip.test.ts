@@ -42,6 +42,7 @@ import { recoverRestore, runRestore } from "@/server/services/account-restore";
 import { getMcpSettings, saveMcpSettings } from "@/server/services/mcp-settings";
 import {
   asVersion1,
+  asVersion2,
   asRestored,
   backupArchive,
   editArchive,
@@ -156,10 +157,10 @@ describe("obnova přes mezisoubory", () => {
   });
 });
 
-describe("archiv v2 se seznamem souborů", () => {
+describe("archiv se seznamem souborů", () => {
   const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-  test("[EXP-006] záloha v2 má files.jsonl hned za manifestem a manifest nese jeho hash", async () => {
+  test("[EXP-006] záloha má files.jsonl hned za manifestem a manifest nese jeho hash", async () => {
     const source = seedOwner(db, NOW);
     const seeded = seedRichAccount(db, source, NOW);
     const entries = unzipSync(await backupArchive(db, source));
@@ -204,7 +205,20 @@ describe("archiv v2 se seznamem souborů", () => {
     assertConsistent(db, target);
   });
 
-  test("[TST-019] archivu v2 tabulka zavedená ve v2 chybět nesmí", async () => {
+  test("[TST-019] archiv v2 z doby před asistenty se obnoví a přístup zůstane vypnutý", async () => {
+    const source = seedOwner(db, NOW);
+    seedRichAccount(db, source, NOW);
+    const expected = asRestored(canonicalAccount(db, source));
+    const v2 = asVersion2(await backupArchive(db, source));
+    expect(Object.keys(unzipSync(v2))).not.toContain("data/mcp_settings.jsonl");
+    const target = emptyAccount();
+    expect((await restoreArchive(db, target, v2)).status).toBe("done");
+    expect(canonicalAccount(db, target)).toEqual(expected);
+    expect(getMcpSettings(target).enabled).toBe(false);
+    assertConsistent(db, target);
+  });
+
+  test("[TST-019] archivu tabulka zavedená ve v2 chybět nesmí", async () => {
     const source = seedOwner(db, NOW);
     seedRichAccount(db, source, NOW);
     const without = editArchive(

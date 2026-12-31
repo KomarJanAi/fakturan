@@ -5,6 +5,7 @@ import { APIError } from "better-auth/api";
 import type { Env } from "../env";
 import { checkRateLimit, RATE_RULES, type RateRule } from "../rate-limit";
 import { validEmail, recordAuthEvent } from "./audit-hooks";
+import { findMcpClient } from "../services/mcp-connections";
 import { clientIp } from "./request-actor";
 
 function ipv6Groups(ip: string): number[] {
@@ -46,9 +47,13 @@ function isSharedDemoLogin(email: string, env: Env): boolean {
 
 // Without TRUST_PROXY every client shares one IP bucket: failing closed beats letting a spoofed
 // header mint a fresh bucket per request.
-function checksFor(ctx: GenericEndpointContext, env: Env): Check[] {
+function ipKey(ctx: GenericEndpointContext, env: Env): string {
   const rawIp = ctx.headers && clientIp(ctx.headers, env);
-  const ip = rawIp ? normalizeIp(rawIp) : "unknown";
+  return rawIp ? normalizeIp(rawIp) : "unknown";
+}
+
+function checksFor(ctx: GenericEndpointContext, env: Env): Check[] {
+  const ip = ipKey(ctx, env);
   const body = (ctx.body ?? {}) as Record<string, unknown>;
   const email = validEmail(body.email);
 
@@ -88,7 +93,24 @@ function checksFor(ctx: GenericEndpointContext, env: Env): Check[] {
 }
 
 export function enforceAuthRateLimit(ctx: GenericEndpointContext, env: Env): void {
-  for (const { rule, key } of checksFor(ctx, env)) {
+  enforce(ctx, env, checksFor(ctx, env));
+}
+
+// A client that names itself by a metadata URL (CIMD) makes the server fetch it and store the
+// client before anyone signs in, from any OAuth endpoint, so this sits right before the fetch and
+// is limited like open registration (MCP-032). A known client is let through: a used-up limit must
+// not cut off assistants that are already connected.
+export function enforceClientDiscoveryLimit(
+  ctx: GenericEndpointContext,
+  env: Env,
+  clientIdUrl: string,
+): void {
+  if (findMcpClient(clientIdUrl)) return;
+  enforce(ctx, env, [{ rule: RATE_RULES.oauthDiscoveryIp, key: ipKey(ctx, env) }]);
+}
+
+function enforce(ctx: GenericEndpointContext, env: Env, checks: Check[]): void {
+  for (const { rule, key } of checks) {
     const result = checkRateLimit(key, rule);
     if (result.allowed) continue;
     if (result.firstDenial) {

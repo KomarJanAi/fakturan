@@ -133,6 +133,42 @@ describe("zákazníci – zápis", () => {
     });
   });
 
+  test("[MCP-051] e-maily a upomínky zákazníka mění až úroveň Účetní operace", async () => {
+    const { ownerId, claims, customerId } = await account("drafts");
+    const stored = () => getCustomer(ownerId, customerId)!;
+    saveCustomer(webActor(ownerId), { ...stored(), id: customerId, remindersEnabled: false });
+    const before = stored();
+    for (const change of [
+      { remindersEnabled: null },
+      { remindersEnabled: true },
+      { email: "jiny@example.com" },
+      { extraEmails: ["jiny@example.com"] },
+    ]) {
+      const refused = await callTool("save_customer", claims, { id: customerId, ...change });
+      expect(refused.isError, JSON.stringify(change)).toBe(true);
+      expect(textOf(refused)).toContain("Účetní operace");
+    }
+    expect(stored()).toEqual(before);
+
+    // The stored values sent back with another change are no change of theirs.
+    const same = { remindersEnabled: false, email: before.email, extraEmails: before.extraEmails };
+    data(await callTool("save_customer", claims, { id: customerId, phone: "123", ...same }));
+    expect(stored().phone).toBe("123");
+
+    const higher = await account("accounting");
+    data(
+      await callTool("save_customer", higher.claims, {
+        id: higher.customerId,
+        remindersEnabled: false,
+        email: "jiny@example.com",
+      }),
+    );
+    expect(getCustomer(higher.ownerId, higher.customerId)).toMatchObject({
+      remindersEnabled: false,
+      email: "jiny@example.com",
+    });
+  });
+
   test("save_customer bez jména u nového zákazníka vrátí chybu služby", async () => {
     const { ownerId, claims } = await account();
     const result = await callTool("save_customer", claims, { email: "x@example.cz" });

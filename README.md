@@ -56,10 +56,10 @@ celého souboru. `--incremental` znovu použije dřívější výsledky, i u sta
 mutantů, u kterých změnu nepozná. Čísla pro zprávu proto berte z plného běhu. Ekvivalentní
 mutant smí mít `// Stryker disable next-line <mutátor>: <důvod>`, vždy s důvodem.
 
-Otisk sloupců zálohy v2 (`tests/fixtures/backup/columns-v2.json`) je zmrazený. Každá další změna
+Otisk sloupců zálohy v3 (`tests/fixtures/backup/columns-v3.json`) je zmrazený. Každá další změna
 sloupců nebo tabulek zálohy zvedá `BACKUP_VERSION`, přidává `columns-v<n>.json` a krok
 `BACKUP_UPGRADES`, a nová tabulka nese `since` s verzí, od které v archivu je. Test
-`[EXP-006] otisk sloupců v2 sedí s registrem` v `tests/backend/backup-registry.test.ts` změnu bez
+`[EXP-006] otisk sloupců v3 sedí s registrem` v `tests/backend/backup-registry.test.ts` změnu bez
 nové verze zastaví.
 
 ## Konfigurace
@@ -191,8 +191,8 @@ zákazníka 200 znaků, popis položky 2 000), stejný v aplikaci i při obnově
 neuloží; starší doklad nad tím PDF nemá a aplikace řekne proč. Starší šablonu, plán nebo koncept nad strop záloha pojmenuje
 a nevznikne, dokud se nezkrátí; verze vystavených dokladů mají rezervu nad vším, co aplikace kdy
 dovolila. Zápis obnovy je jedna transakce a na stropu zastaví instanci asi na 20 s. Archiv má
-formát verze 2: hned za popisem zálohy leží seznam souborů s jejich kontrolními součty, takže popis
-neroste s počtem souborů; zálohy verze 1 jde dál obnovit. Archiv s víc než 65 535 položkami nese
+formát verze 3: hned za popisem zálohy leží seznam souborů s jejich kontrolními součty, takže popis
+neroste s počtem souborů; zálohy verzí 1 a 2 jde dál obnovit. Archiv s víc než 65 535 položkami nese
 záznam ZIP64 na konci, starší rozbalovací programy ho nemusí přečíst. Obnova nedrží
 řádky v paměti: každý ověřený řádek s novými ID zapíše do mezisouboru své tabulky ve složce
 obnovy a zápis je čte zpět po řádcích; v paměti zůstává jen mapa ID a právě čtená položka archivu
@@ -217,7 +217,7 @@ velký export nezdržel ostatní. Hotový soubor je ke stažení 7 dní. PDF v Z
 dokladů najednou, větší výběr rozdělte filtrem období. Stažení příloh (PDF z importu, archiv
 historie změn, odeslané HTML) má limit 30 za hodinu a zapisuje se do historie změn.
 
-Všechny limity zálohy v2 jsou výše v Záloze a obnově jednoho účtu: archiv 1 GiB, 200 000 položek,
+Všechny limity zálohy jsou výše v Záloze a obnově jednoho účtu: archiv 1 GiB, 200 000 položek,
 300 000 řádků a 256 MiB dat. Mezisoubory obnovy leží ve složce obnovy na svazku a po obnově i po
 chybě zmizí. Nahrání zálohy i importu musí pustit reverzní proxy, viz Provoz za reverzní proxy
 (1 GiB, resp. 25 MB).
@@ -340,6 +340,8 @@ připojení asistentů“ (ve výchozím stavu je vypnutá). Na stejné stránce
 s tlačítkem Kopírovat a stručný návod. Proměnná `MCP_ENABLED` (výchozí `true`) vypíná MCP pro celou
 instanci: endpoint, metadata OAuth i autorizace pak odpovídají 404 a stránka Asistenti se
 nezobrazí. V režimu ukázky (`DEMO_MODE`) je MCP vypnuté vždy, protože ukázkový účet je veřejný.
+Stejně je vypnuté, když `BETTER_AUTH_URL` začíná `http://` a nemíří na tento počítač (`localhost`,
+`127.0.0.1`): OAuth pro asistenty vyžaduje HTTPS, zbytek aplikace na takové adrese funguje dál.
 
 **Připojení.**
 
@@ -369,6 +371,10 @@ všechny vaše asistenty a každá vyšší úroveň obsahuje všechno z nižš�
 | Účetní operace          | Platby, bankovní avíza a účty, číselné řady, opakované faktury v režimu koncept, šablony faktur, nastavení dodavatele, výchozích hodnot, upomínek a e-mailových šablon, vypínání a pozastavení automatizací. |
 | Vystavování a odesílání | Vystavení faktury, odeslání faktury, upomínky a potvrzení platby, obnovení opakované faktury, další číslo řady.                                                                                              |
 | Plný přístup            | Mazání, storno a jeho obnovení, dobropisy, úprava vystavené faktury a obnovení její verze, vrácení avíza a importu.                                                                                          |
+
+Změna e-mailů existujícího zákazníka a zapnutí nebo vypnutí jeho upomínek vyžadují Účetní operace,
+protože se jimi řídí automatická pošta. Automatické vystavení konečné faktury po úhradě zálohy
+zapnete jen ve webu.
 
 Úroveň se kontroluje při každém volání a změna platí hned. Asistent v seznamu nástrojů vidí jen
 nástroje své úrovně; po změně úrovně si seznam načte znovu. Když mu nástroj chybí, ví, že může jít
@@ -498,7 +504,7 @@ obnovy se uklízejí samy.
 2. Přidejte bod vydání databáze `tests/fixtures/db/<verze>.sql` (postup v
    `tests/fixtures/db/README.md`). Starší soubory se nemění.
 3. Změnil se od minulého vydání registr zálohy? Pak zvyšte `BACKUP_VERSION`, přidejte
-   `columns-v<n>.json` a krok `BACKUP_UPGRADES` (viz Vývoj). Otisk v2 je zmrazený.
+   `columns-v<n>.json` a krok `BACKUP_UPGRADES` (viz Vývoj). Otisk v3 je zmrazený.
 4. Projděte všechny kontroly po částech (Vývoj) a mutační bránu jádra
    `pnpm run test:mutation:summary -- --core`.
 5. `pnpm audit`. Nález v balíčku, který jde do běžícího obrazu, řešte před vydáním. Aktualizace

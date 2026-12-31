@@ -14,7 +14,7 @@ import { registerJob } from "@/server/jobs/registry";
 import { drainHeavy } from "@/server/jobs/worker";
 import { createCreditNote } from "@/server/services/credit-notes";
 import { convertAdvance } from "@/server/services/advances";
-import { addPayment } from "@/server/services/payments";
+import { addPayment, markPaid } from "@/server/services/payments";
 import { taxOverview } from "@/server/reports/tax";
 import { amountDue } from "@/lib/qr-payload";
 import { runExport } from "@/server/services/export-run";
@@ -177,6 +177,11 @@ describe("export ISDOC", () => {
     expect(parseIsdoc(xml!)).toMatchObject({ dueDate: "2026-02-16", variableSymbol: "20260001" });
     const pdf = (await pdfText((await invoicePdf(owner, imported.id)).data)).join(" ");
     expect(pdf).not.toContain("Převodem");
+
+    markPaid(webActor(owner), imported.id, { revision: imported.revision });
+    expect(db.select().from(payment).where(eq(payment.invoiceId, imported.id)).get()).toMatchObject(
+      { method: "cash" },
+    );
   });
 
   test("[EXP-005] uložený kód platby mimo výčet ISDOC se do exportu nedostane", async () => {

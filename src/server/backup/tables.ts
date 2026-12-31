@@ -658,7 +658,7 @@ export const BACKUP_TABLES: BackupTable[] = [
   {
     name: "mcp_settings",
     table: mcpSettings,
-    since: 2,
+    since: 3,
     // Restored with access switched off (MCP-042); OAuth clients, tokens and consents never go in.
     columns: {
       user_id: "owner",

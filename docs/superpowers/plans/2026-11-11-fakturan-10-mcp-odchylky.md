@@ -26,7 +26,7 @@ Co pluginy Better Auth (`@better-auth/mcp`, `@better-auth/oauth-provider`, `@bet
 - **Obnovovací token při vypnutém přístupu platí dál.** Vypnutí podle MCP-010 propojení nesmaže. Kdyby `/oauth2/token` odmítl i obnovu, klient by obnovovací token zahodil a po zapnutí by se musel připojit znovu. Volání nástrojů odmítne endpoint MCP sám (MCP-012, Task 5).
 - **Opakovaná autorizace se zapamatovaným souhlasem se neaudituje.** `mcp.connected` se zapíše jen po přijatém souhlasu, který skončil kódem pro klienta. Když plugin souhlas přeskočí, jde o obnovu téhož povolení, ne o nové vydání přístupu (MCP-031), a záznam by se opakoval při každém připojení asistenta.
 - **„Naposledy použit“ je vlastní sloupec `oauth_consent.last_used_at`.** Plugin takový sloupec nemá. Souhlas při opakovaném povolení jen aktualizuje vybraná pole, takže hodnota přežije.
-- **Záloha zůstává ve verzi 2.** `mcp_settings` přibyla do registru jako tabulka verze 2 (`since: 2`) a otisk `columns-v2.json` se doplnil, stejně jako dříve u `mail_look`. Archiv v2 vytvořený před touto změnou má jiný otisk sloupců a obnova ho odmítne. Stejný důsledek měla změna `mail_look`.
+- **Záloha má verzi 3.** `mcp_settings` přibyla do registru jako tabulka verze 3 (`since: 3`) s otiskem `columns-v3.json` a krokem `BACKUP_UPGRADES[2]`. Otisk `columns-v2.json` se nemění, takže zálohy v2 vytvořené před touto změnou jde dál obnovit.
 
 ## Task 5
 
